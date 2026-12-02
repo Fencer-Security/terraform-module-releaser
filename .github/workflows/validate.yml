@@ -1,28 +1,32 @@
-name: Continuous Integration
+name: Validate
 
 on:
+  push:
+    branches:
+      - main
   pull_request:
-    # Note: We only test our internal action locally in the pull request branch to avoid
-    # actually creating releases for terraform modules in this primary github action
-    # repository. Thus, we ensure that the "closed" option is not present. Separately,
-    # we test the action as designed in a separate terraform-module repository.
+    # Note: The "closed" type is not present so that the local action test does not
+    # create releases for the test terraform modules in this repository.
     types: [opened, reopened, synchronize]
     branches:
       - main
 
 permissions:
-  contents: write # Required to create tags, create releases and update wiki
-  pull-requests: write # Required to comment on pull requests
+  contents: read
 
 jobs:
-  test-action:
-    name: GitHub Actions Test
+  validate:
+    name: validate
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # Required by the local action test to create tags and releases
+      pull-requests: write # Required by the local action test to comment on pull requests
     steps:
       - name: Checkout
         id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Setup Node.js
@@ -36,17 +40,24 @@ jobs:
         id: npm-ci
         run: npm ci --no-fund
 
+      - name: Run Tests
+        id: npm-test
+        run: npm run test
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Package
         id: npm-package
         run: npm run package
 
       - name: Test Local Action
+        if: github.event_name == 'pull_request'
         id: test-action
         uses: ./
         with:
           semver-mode: conventional-commits
           default-first-tag: v1.0.0
-          disable-wiki: false
+          disable-wiki: true # The fork has no wiki
           wiki-sidebar-changelog-max: 10
           delete-legacy-tags: false # Note: We don't want to delete tags in this repository
           terraform-docs-version: v0.21.0
@@ -59,6 +70,7 @@ jobs:
           module-ref-mode: tag
 
       - name: Test Action Outputs
+        if: github.event_name == 'pull_request'
         id: test-outputs
         run: |
           echo "Testing action outputs..."

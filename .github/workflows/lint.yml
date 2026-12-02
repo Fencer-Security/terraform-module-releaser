@@ -14,8 +14,8 @@ permissions:
   statuses: write # To report GitHub Actions status checks
 
 jobs:
-  lint-typescript:
-    name: Lint TypeScript
+  lint:
+    name: lint
     runs-on: ubuntu-latest
 
     steps:
@@ -40,18 +40,6 @@ jobs:
       - name: Lint TypeScript with Biome
         id: biome
         run: npm run check
-
-  lint-codebase:
-    name: Lint Codebase
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout
-        id: checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          fetch-depth: 0
-          persist-credentials: false
 
       - name: Lint Codebase with Super-Linter
         id: super-linter
